@@ -36,6 +36,11 @@ Other useful URLs:
 - `http://localhost:8080/h2-console` - H2 console (JDBC URL
   `jdbc:h2:file:./data/companylens`, user `sa`, empty password)
 
+Run the tests with `./gradlew test`. There are only a handful, on purpose -
+they target the parsing/caching logic that's actually easy to get wrong
+(see "Design notes" below), not a full coverage sweep. No network or DB
+needed to run them.
+
 ## The API
 
 ### `GET /api/search?q=tesco&forceRefresh=false`
@@ -132,6 +137,14 @@ capped too (`max-officer-pages` / `max-psc-pages`, default 5 pages).
   company already in the database, the old record is returned. If one
   company out of many fails, it's skipped and logged rather than failing the
   whole search.
+- **Tests target the sharp edges, not everything.** `CompaniesHouseScraperTest`
+  covers the label-fallback path, the PSC exemption notice winning over any
+  stray list on the page, and duplicate links inside one search result -
+  plus a direct test of `extractLabeledValue` against text with zero
+  separator between fields, which is what actually broke on the first pass.
+  `CompanySearchServiceTest` covers the two cache levels interacting
+  correctly (a company already fresh from one query isn't re-scraped by a
+  different query) and that per-query counts stay accurate after dedup.
 
 ## Hardest part
 
@@ -144,9 +157,11 @@ regexes per field.
 
 ## What's not done / would improve with more time
 
-- **Automated tests.** None right now. I'd add parser tests against saved
-  HTML fixtures, plus a scheduled smoke test against a couple of real
-  companies to catch markup changes early.
+- **Live-site regression testing.** The tests are all offline (inline HTML,
+  no fixtures on disk). A real project would also want a small, separately
+  scheduled smoke test against a couple of real companies, so a Companies
+  House markup change gets noticed within a day instead of silently
+  degrading.
 - **PSC parsing confidence.** Least verified field - I'd trust it less than
   officer/overview parsing until it's run against more real companies.
 - **Pagination caps.** Very large companies (70+ officers) could exceed
